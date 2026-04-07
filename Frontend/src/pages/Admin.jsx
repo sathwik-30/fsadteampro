@@ -1,147 +1,565 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Layout from "../components/Layout";
+
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line
+ ResponsiveContainer,
+ PieChart,
+ Pie,
+ Cell,
+ LineChart,
+ Line,
+ XAxis,
+ YAxis,
+ Tooltip
 } from "recharts";
 
-function Admin() {
+function Admin(){
 
-  const [donations] = useState([
-    { name: "Rice Bags", status: "Received" },
-    { name: "Clothes", status: "Received" },
-    { name: "Water Bottles", status: "Received" }
-  ]);
+ const [donations,setDonations] = useState([]);
+ const [requests,setRequests] = useState([]);
+ const [matches,setMatches] = useState([]);
 
-  const [requests] = useState([
-    { name: "Blankets", status: "Pending" },
-    { name: "Medicine Kits", status: "Approved" },
-    { name: "Food Packets", status: "Approved" }
-  ]);
+ const [search,setSearch] = useState("");
 
-  const [search, setSearch] = useState("");
+ const [selectedDonation,setSelectedDonation] = useState("");
+ const [selectedRequest,setSelectedRequest] = useState("");
+ const [vehicle,setVehicle] = useState("");
 
-  const donationData = [
-    { month: "Jan", value: 20 },
-    { month: "Feb", value: 35 },
-    { month: "Mar", value: 40 },
-    { month: "Apr", value: 28 },
-    { month: "May", value: 50 }
-  ];
+ const vehicles = [
+  "Bike",
+  "Van",
+  "Truck",
+  "Taxi",
+  "Ship"
+ ];
 
-  const requestStatusData = [
-    { name: "Approved", value: 2 },
-    { name: "Pending", value: 1 }
-  ];
 
-  const COLORS = ["#3b82f6", "#facc15"];
+/* load all system data */
 
-  return (
-    <Layout role="admin">
+ const loadData = async()=>{
 
-      <h1 className="text-4xl font-bold mb-10">
-        Admin Control Panel
-      </h1>
+  try{
 
-      {/* STAT CARDS */}
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-12">
+   const token = localStorage.getItem("token");
 
-        <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
-          <p className="text-gray-300">Total Donations</p>
-          <h2 className="text-3xl font-bold">{donations.length}</h2>
-        </div>
+   const dRes = await fetch(
+    "http://localhost:5000/api/donation/all",
+    { headers:{ Authorization: token } }
+   );
 
-        <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
-          <p className="text-gray-300">Total Requests</p>
-          <h2 className="text-3xl font-bold">{requests.length}</h2>
-        </div>
+   const rRes = await fetch(
+    "http://localhost:5000/api/request/all",
+    { headers:{ Authorization: token } }
+   );
 
-        <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
-          <p className="text-gray-300">Approved Requests</p>
-          <h2 className="text-3xl font-bold text-green-400">
-            {requests.filter(r => r.status === "Approved").length}
-          </h2>
-        </div>
+   const mRes = await fetch(
+    "http://localhost:5000/api/match/all",
+    { headers:{ Authorization: token } }
+   );
 
-        <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
-          <p className="text-gray-300">Active Users</p>
-          <h2 className="text-3xl font-bold text-blue-400">
-            24
-          </h2>
-        </div>
+   const dData = await dRes.json();
+   const rData = await rRes.json();
+   const mData = await mRes.json();
 
-      </div>
+   setDonations(Array.isArray(dData) ? dData : []);
+   setRequests(Array.isArray(rData) ? rData : []);
+   setMatches(Array.isArray(mData) ? mData : []);
 
-      {/* CHARTS */}
-      <div className="grid gap-10 lg:grid-cols-2 mb-12">
+  }
+  catch(err){
+   console.log(err);
+  }
 
-        {/* LINE CHART */}
-        <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
-          <h2 className="text-xl mb-4">Monthly Donation Trend</h2>
+ };
 
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={donationData}>
-              <XAxis dataKey="month" stroke="#ccc" />
-              <YAxis stroke="#ccc" />
-              <Tooltip />
-              <Line type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={3} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
 
-        {/* PIE CHART */}
-        <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
-          <h2 className="text-xl mb-4">Request Status</h2>
+ useEffect(()=>{
+  loadData();
+ },[]);
 
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie data={requestStatusData} dataKey="value" outerRadius={100}>
-                {requestStatusData.map((entry, index) => (
-                  <Cell key={index} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
 
-      </div>
 
-      {/* SEARCH + ACTIVITY */}
-      <div className="bg-white/10 p-6 rounded-2xl border border-white/20">
+/* approve donation */
 
-        <h2 className="text-xl mb-6">Recent Activity</h2>
+ const approveDonation = async(id)=>{
 
-        <input
-          placeholder="Search donations..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full mb-6 p-3 rounded bg-white/10 border border-white/20 text-white outline-none"
-        />
+  const token = localStorage.getItem("token");
 
-        {donations
-          .filter(d => d.name.toLowerCase().includes(search.toLowerCase()))
-          .map((d, i) => (
-            <div key={i} className="border-b border-white/20 py-4 flex justify-between">
-              <span>{d.name}</span>
-              <span className="text-blue-400">{d.status}</span>
-            </div>
-          ))
-        }
-
-      </div>
-
-    </Layout>
+  await fetch(
+   "http://localhost:5000/api/donation/approve",
+   {
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     Authorization: token
+    },
+    body: JSON.stringify({
+     donation_id:id
+    })
+   }
   );
+
+  loadData();
+
+ };
+
+
+
+/* approve request */
+
+ const approveRequest = async(id)=>{
+
+  const token = localStorage.getItem("token");
+
+  await fetch(
+   "http://localhost:5000/api/request/approve",
+   {
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     Authorization: token
+    },
+    body: JSON.stringify({
+     request_id:id
+    })
+   }
+  );
+
+  loadData();
+
+ };
+
+
+
+/* create delivery assignment */
+
+ const createMatch = async()=>{
+
+  if(!selectedDonation || !selectedRequest || !vehicle){
+
+   alert("Select donation, request and vehicle");
+   return;
+
+  }
+
+  const token = localStorage.getItem("token");
+
+  await fetch(
+   "http://localhost:5000/api/match/create",
+   {
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     Authorization: token
+    },
+    body: JSON.stringify({
+     donation_id:selectedDonation,
+     request_id:selectedRequest,
+     vehicle
+    })
+   }
+  );
+
+  alert("Delivery assigned");
+
+  setSelectedDonation("");
+  setSelectedRequest("");
+  setVehicle("");
+
+  loadData();
+
+ };
+
+
+
+/* chart data */
+
+const donationData = donations.map((d,i)=>({
+
+ name:`Donation ${i+1}`,
+ value:Number(d.quantity) || 0
+
+}));
+
+
+const requestStatusData = [
+
+ {
+  name:"Pending",
+  value:requests.filter(r=>r.status==="pending").length
+ },
+
+ {
+  name:"Approved",
+  value:requests.filter(r=>r.status==="approved").length
+ }
+
+];
+
+
+const COLORS=["#06b6d4","#a855f7"];
+
+
+
+return(
+
+<Layout>
+
+<div>
+
+<h1 className="text-4xl font-bold mb-10 text-white">
+ Admin Dashboard
+</h1>
+
+
+
+{/* summary cards */}
+
+<div className="grid gap-6 md:grid-cols-4 mb-10">
+
+<div className="p-5 bg-slate-800 rounded">
+<p className="text-gray-400">Donations</p>
+<h2 className="text-2xl text-white">
+{donations.length}
+</h2>
+</div>
+
+
+<div className="p-5 bg-slate-800 rounded">
+<p className="text-gray-400">Requests</p>
+<h2 className="text-2xl text-white">
+{requests.length}
+</h2>
+</div>
+
+
+<div className="p-5 bg-slate-800 rounded">
+<p className="text-gray-400">Deliveries</p>
+<h2 className="text-2xl text-white">
+{matches.length}
+</h2>
+</div>
+
+
+<div className="p-5 bg-slate-800 rounded">
+<p className="text-gray-400">Pending Requests</p>
+<h2 className="text-2xl text-white">
+{requests.filter(r=>r.status==="pending").length}
+</h2>
+</div>
+
+</div>
+
+
+
+{/* approvals */}
+
+<div className="grid md:grid-cols-2 gap-8 mb-10">
+
+
+<div className="p-5 bg-slate-800 rounded">
+
+<h2 className="text-white mb-4">
+Pending Donations
+</h2>
+
+{
+donations
+.filter(d=>d.status==="pending")
+.map(d=>(
+
+<div key={d.id} className="flex justify-between mb-2">
+
+<span className="text-white">
+{d.item} ({d.quantity})
+</span>
+
+<button
+onClick={()=>approveDonation(d.id)}
+className="bg-green-600 px-3 py-1 text-white rounded"
+>
+Approve
+</button>
+
+</div>
+
+))
+}
+
+</div>
+
+
+
+<div className="p-5 bg-slate-800 rounded">
+
+<h2 className="text-white mb-4">
+Pending Requests
+</h2>
+
+{
+requests
+.filter(r=>r.status==="pending")
+.map(r=>(
+
+<div key={r.id} className="flex justify-between mb-2">
+
+<span className="text-white">
+{r.item} ({r.quantity})
+</span>
+
+<button
+onClick={()=>approveRequest(r.id)}
+className="bg-green-600 px-3 py-1 text-white rounded"
+>
+Approve
+</button>
+
+</div>
+
+))
+}
+
+</div>
+
+</div>
+
+
+
+{/* assign delivery improved UI */}
+
+<div className="p-6 bg-slate-800 rounded mb-10 shadow-lg">
+
+<h2 className="text-white text-xl font-semibold mb-5">
+Assign Delivery
+</h2>
+
+<div className="flex flex-wrap gap-4 items-end">
+
+<div className="flex flex-col">
+
+<label className="text-gray-400 text-sm mb-1">
+Donation
+</label>
+
+<select
+value={selectedDonation}
+onChange={(e)=>setSelectedDonation(e.target.value)}
+className="bg-slate-900 text-white p-2 rounded w-48 focus:outline-none focus:ring-2 focus:ring-blue-500"
+>
+
+<option value="">Select</option>
+
+{
+donations
+.filter(d=>d.status==="approved")
+.map(d=>(
+
+<option key={d.id} value={d.id}>
+{d.item} ({d.quantity})
+</option>
+
+))
+}
+
+</select>
+
+</div>
+
+
+
+<div className="flex flex-col">
+
+<label className="text-gray-400 text-sm mb-1">
+Request
+</label>
+
+<select
+value={selectedRequest}
+onChange={(e)=>setSelectedRequest(e.target.value)}
+className="bg-slate-900 text-white p-2 rounded w-48 focus:outline-none focus:ring-2 focus:ring-blue-500"
+>
+
+<option value="">Select</option>
+
+{
+requests
+.filter(r=>r.status==="approved")
+.map(r=>(
+
+<option key={r.id} value={r.id}>
+{r.item} ({r.quantity})
+</option>
+
+))
+}
+
+</select>
+
+</div>
+
+
+
+<div className="flex flex-col">
+
+<label className="text-gray-400 text-sm mb-1">
+Vehicle
+</label>
+
+<select
+value={vehicle}
+onChange={(e)=>setVehicle(e.target.value)}
+className="bg-slate-900 text-white p-2 rounded w-40 focus:outline-none focus:ring-2 focus:ring-blue-500"
+>
+
+<option value="">Select</option>
+
+{
+vehicles.map(v=>(
+
+<option key={v} value={v}>
+{v}
+</option>
+
+))
+}
+
+</select>
+
+</div>
+
+
+
+<button
+onClick={createMatch}
+className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded h-10 mt-5 transition"
+>
+Assign
+</button>
+
+</div>
+
+</div>
+
+
+
+{/* charts */}
+
+<div className="grid md:grid-cols-2 gap-8 mb-10">
+
+
+<div className="p-5 bg-slate-800 rounded">
+
+<h3 className="text-white">
+Donation Quantity
+</h3>
+
+<ResponsiveContainer width="100%" height={250}>
+
+<LineChart data={donationData}>
+
+<XAxis dataKey="name"/>
+<YAxis/>
+<Tooltip/>
+
+<Line
+dataKey="value"
+stroke="#06b6d4"
+strokeWidth={3}
+/>
+
+</LineChart>
+
+</ResponsiveContainer>
+
+</div>
+
+
+
+<div className="p-5 bg-slate-800 rounded">
+
+<h3 className="text-white">
+Request Status
+</h3>
+
+<ResponsiveContainer width="100%" height={250}>
+
+<PieChart>
+
+<Pie
+data={requestStatusData}
+dataKey="value"
+outerRadius={100}
+label
+>
+
+{
+requestStatusData.map((e,i)=>(
+<Cell key={i} fill={COLORS[i%COLORS.length]}/>
+))
+}
+
+</Pie>
+
+</PieChart>
+
+</ResponsiveContainer>
+
+</div>
+
+</div>
+
+
+
+{/* donation list */}
+
+<div className="p-5 bg-slate-800 rounded">
+
+<h3 className="text-white mb-4">
+All Donations
+</h3>
+
+
+<input
+placeholder="Search item"
+value={search}
+onChange={(e)=>setSearch(e.target.value)}
+className="p-2 mb-4 w-full bg-slate-900 text-white rounded"
+/>
+
+
+{
+donations
+.filter(d=>
+(d.item||"")
+.toLowerCase()
+.includes(search.toLowerCase())
+)
+.map(d=>(
+
+<div key={d.id} className="flex justify-between mb-2">
+
+<span className="text-white">
+{d.item}
+</span>
+
+<span className="text-gray-400">
+{d.status}
+</span>
+
+</div>
+
+))
+}
+
+</div>
+
+
+</div>
+
+</Layout>
+
+);
+
 }
 
 export default Admin;

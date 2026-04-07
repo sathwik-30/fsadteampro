@@ -1,124 +1,270 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Layout from "../components/Layout";
 
-function Logistics() {
-  const [deliveries, setDeliveries] = useState([
-    { item: "Rice Bags", qty: 50, status: "In Transit", vehicle: "Truck" },
-    { item: "Clothes", qty: 120, status: "Delivered", vehicle: "Van" },
-    { item: "Medicine Kits", qty: 30, status: "Pending", vehicle: "" }
-  ]);
+function Logistics(){
 
-  const getStatusColor = (status) => {
-    if (status === "Delivered") return "bg-green-500";
-    if (status === "In Transit") return "bg-yellow-500";
-    return "bg-red-500";
-  };
+ const [matches,setMatches] = useState([]);
 
-  const updateStatus = (index) => {
-    const updated = [...deliveries];
 
-    if (updated[index].status === "Pending")
-      updated[index].status = "In Transit";
-    else if (updated[index].status === "In Transit")
-      updated[index].status = "Delivered";
+/*
+ load assigned deliveries
+*/
 
-    setDeliveries(updated);
-  };
+ const loadData = async()=>{
 
-  const assignVehicle = (index, vehicle) => {
-    const updated = [...deliveries];
-    updated[index].vehicle = vehicle;
-    setDeliveries(updated);
-  };
+  try{
 
-  return (
-    <Layout role="logistics">
+   const res = await fetch(
 
-      {/* TITLE */}
-      <h1 className="text-3xl font-bold mb-8 text-white">
-        Logistics Dashboard
-      </h1>
+    "http://localhost:5000/api/match/all",
 
-      {/* STATS */}
-      <div className="mb-10 grid gap-6 sm:grid-cols-3">
+    {
 
-        <div className="bg-white/10 backdrop-blur-lg border border-white/20 p-6 rounded-2xl shadow-xl text-white">
-          <p className="text-gray-300">Total Deliveries</p>
-          <h2 className="text-3xl font-bold">{deliveries.length}</h2>
-        </div>
+     headers:{
+      Authorization: localStorage.getItem("token")
+     }
 
-        <div className="bg-white/10 backdrop-blur-lg border border-white/20 p-6 rounded-2xl shadow-xl text-white">
-          <p className="text-gray-300">In Transit</p>
-          <h2 className="text-3xl font-bold text-yellow-400">
-            {deliveries.filter(d => d.status === "In Transit").length}
-          </h2>
-        </div>
+    }
 
-        <div className="bg-white/10 backdrop-blur-lg border border-white/20 p-6 rounded-2xl shadow-xl text-white">
-          <p className="text-gray-300">Delivered</p>
-          <h2 className="text-3xl font-bold text-green-400">
-            {deliveries.filter(d => d.status === "Delivered").length}
-          </h2>
-        </div>
+   );
 
-      </div>
+   const data = await res.json();
 
-      {/* DELIVERY LIST */}
-      <div className="bg-white/10 backdrop-blur-lg border border-white/20 p-6 rounded-2xl shadow-xl">
+   setMatches(Array.isArray(data) ? data : []);
 
-        <h2 className="text-xl font-semibold mb-6 text-white">
-          Delivery Management
-        </h2>
+  }
+  catch(err){
 
-        {deliveries.map((d, i) => (
-          <div
-            key={i}
-            className="border-b border-white/20 py-5 flex justify-between items-center"
-          >
+   console.log(err);
 
-            <div>
-              <p className="font-semibold text-white text-lg">
-                {d.item}
-              </p>
+  }
 
-              <p className="text-sm text-gray-300">
-                Qty: {d.qty}
-              </p>
+ };
 
-              <select
-                value={d.vehicle}
-                onChange={(e) => assignVehicle(i, e.target.value)}
-                className="bg-white/10 border border-white/20 text-white mt-3 p-2 rounded outline-none"
-              >
-                <option value="">Assign Vehicle</option>
-                <option>Truck</option>
-                <option>Van</option>
-                <option>Bike</option>
-              </select>
-            </div>
 
-            <div className="text-right">
+ useEffect(()=>{
 
-              <span className={`${getStatusColor(d.status)} text-white px-4 py-1 rounded-full text-sm font-semibold`}>
-                {d.status}
-              </span>
+  loadData();
 
-              <button
-                onClick={() => updateStatus(i)}
-                className="mt-3 block rounded-lg bg-blue-600 px-4 py-1 font-semibold text-white transition-colors hover:bg-blue-700"
-              >
-                Update Status
-              </button>
+ },[]);
 
-            </div>
 
-          </div>
-        ))}
 
-      </div>
+/*
+ update delivery status
+*/
 
-    </Layout>
-  );
+ const updateStatus = async(donationId,status)=>{
+
+  try{
+
+   await fetch(
+
+    "http://localhost:5000/api/logistics/update",
+
+    {
+
+     method:"POST",
+
+     headers:{
+
+      "Content-Type":"application/json",
+
+      Authorization: localStorage.getItem("token")
+
+     },
+
+     body: JSON.stringify({
+
+      donation_id: donationId,
+
+      location:"distribution center",
+
+      delivery_status: status
+
+     })
+
+    }
+
+   );
+
+   loadData();
+
+  }
+  catch(err){
+
+   console.log(err);
+
+  }
+
+ };
+
+
+
+/*
+ status color helper
+*/
+
+ const statusColor = status =>{
+
+  if(status==="assigned") return "bg-yellow-500";
+
+  if(status==="picked") return "bg-blue-500";
+
+  if(status==="in_transit") return "bg-indigo-500";
+
+  if(status==="shipped") return "bg-purple-500";
+
+  if(status==="delivered") return "bg-green-600";
+
+  return "bg-gray-500";
+
+ };
+
+
+
+return(
+
+<Layout>
+
+<h1 className="text-3xl font-bold mb-8 
+bg-gradient-to-r from-cyan-400 to-blue-500 
+text-transparent bg-clip-text">
+
+ Logistics Dashboard
+
+</h1>
+
+
+
+{
+
+matches.length===0 &&
+
+<p className="text-gray-300">
+
+ No assigned deliveries yet.
+ Admin probably forgot to click Assign.
+
+</p>
+
+}
+
+
+
+{
+
+matches.map(m=>(
+
+<div
+
+key={m.id}
+
+className="mb-4 p-5 bg-white/10 rounded-xl text-white 
+flex justify-between items-center border border-white/10"
+
+>
+
+<div>
+
+<p className="font-semibold text-lg">
+
+ {m.item}
+
+</p>
+
+<p className="text-gray-300">
+
+ Qty: {m.quantity}
+
+</p>
+
+<p className="text-sm text-gray-400">
+
+ Match ID: {m.id}
+
+</p>
+
+<p className="text-sm text-gray-400">
+
+ Vehicle: {m.vehicle || "Not specified"}
+
+</p>
+
+</div>
+
+
+
+<div className="flex flex-col gap-2 items-end">
+
+<span
+
+className={`${statusColor(m.donation_status)} px-3 py-1 rounded text-white text-sm`}
+
+>
+
+{m.donation_status}
+
+</span>
+
+
+
+<div className="flex gap-2">
+
+<button
+
+onClick={()=>updateStatus(m.donation_id,"picked")}
+
+className="bg-blue-600 px-3 py-1 rounded text-white hover:bg-blue-700"
+
+>
+
+Pick
+
+</button>
+
+
+<button
+
+onClick={()=>updateStatus(m.donation_id,"in_transit")}
+
+className="bg-indigo-600 px-3 py-1 rounded text-white hover:bg-indigo-700"
+
+>
+
+Transit
+
+</button>
+
+
+<button
+
+onClick={()=>updateStatus(m.donation_id,"delivered")}
+
+className="bg-green-600 px-3 py-1 rounded text-white hover:bg-green-700"
+
+>
+
+Deliver
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+))
+
+}
+
+
+
+</Layout>
+
+);
+
 }
 
 export default Logistics;

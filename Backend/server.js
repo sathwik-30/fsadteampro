@@ -1,24 +1,87 @@
-import express from "express";
-import mongoose from "mongoose";
-import cors from "cors";
-import dotenv from "dotenv";
+const express = require("express");
+const cors = require("cors");
 
-dotenv.config();
+require("dotenv").config();
+
+const authRoutes = require("./routes/auth");
+const donationRoutes = require("./routes/donation");
+const logisticsRoutes = require("./routes/logistics");
+
+/*
+ NEW ROUTES
+*/
+
+const requestRoutes = require("./routes/request");
+const matchRoutes = require("./routes/match");
+
 
 const app = express();
 
-app.use(cors());
+
+/*
+ middleware
+*/
+
+app.use(cors({
+
+ origin: "*",
+
+ methods: ["GET","POST","PUT","DELETE"],
+
+ allowedHeaders: ["Content-Type","Authorization"]
+
+}));
+
 app.use(express.json());
 
+
+
+/*
+ routes
+*/
+
+app.use("/api/auth", authRoutes);
+
+app.use("/api/donation", donationRoutes);
+
+app.use("/api/logistics", logisticsRoutes);
+
+/*
+ NEW ROUTES REGISTERED
+*/
+
+app.use("/api/request", requestRoutes);
+
+app.use("/api/match", matchRoutes);
+
+
+
+/*
+ test route
+*/
+
 app.get("/", (req, res) => {
-  res.send("Backend running successfully");
+    
+ res.send("FSAD Backend Running");
+
 });
 
-mongoose.connect("mongodb://127.0.0.1:27017/donationapp")
-  .then(() => {
-    console.log("MongoDB connected");
-    app.listen(5000, () => {
-      console.log("Server running on port 5000");
-    });
-  })
-  .catch((err) => console.log(err));
+
+
+/*
+ ensure PORT exists
+*/
+
+const PORT = process.env.PORT || 5000;
+
+
+
+/*
+ start server
+*/
+
+app.listen(PORT, () => {
+
+ console.log("Server running on port", PORT);
+
+});

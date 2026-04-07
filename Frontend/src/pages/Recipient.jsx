@@ -1,150 +1,400 @@
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import Layout from "../components/Layout";
 
-function Recipient() {
-  const [item, setItem] = useState("");
-  const [qty, setQty] = useState("");
-  const [requests, setRequests] = useState([]);
+function Recipient(){
 
-  const addRequest = () => {
-    if (!item || !qty) return;
+ const [item,setItem] = useState("");
+ const [qty,setQty] = useState("");
 
-    setRequests([
-      ...requests,
-      { item, qty, status: "Pending", feedback: "" }
-    ]);
+ const [donations,setDonations] = useState([]);
+ const [requests,setRequests] = useState([]);
 
-    setItem("");
-    setQty("");
-  };
 
-  const updateStatus = (index) => {
-    const updated = [...requests];
 
-    if (updated[index].status === "Pending")
-      updated[index].status = "Approved";
-    else if (updated[index].status === "Approved")
-      updated[index].status = "Delivered";
+/*
+ load approved donations
+*/
 
-    setRequests(updated);
-  };
+ const loadDonations = async()=>{
 
-  const addFeedback = (index, text) => {
-    const updated = [...requests];
-    updated[index].feedback = text;
-    setRequests(updated);
-  };
+  try{
 
-  const statusColor = (status) => {
-    if (status === "Pending") return "bg-yellow-500";
-    if (status === "Approved") return "bg-blue-500";
-    return "bg-green-600";
-  };
+   const res = await fetch(
 
-  return (
-    <Layout role="recipient">
+    "http://localhost:5000/api/donation/approved",
 
-      {/* TITLE */}
-      <h1 className="text-3xl font-bold mb-8 text-white">
-        Recipient Dashboard
-      </h1>
+    {
 
-      {/* FORM CARD */}
-      <div className="bg-white/10 backdrop-blur-lg border border-white/20 p-6 rounded-2xl shadow-xl mb-8">
+     headers:{
+      Authorization: localStorage.getItem("token")
+     }
 
-        <h2 className="text-xl font-semibold mb-5 text-white">
-          Request Essentials
-        </h2>
+    }
 
-        <div className="flex flex-wrap gap-4">
+   );
 
-          <input
-            className="bg-white/10 border border-white/20 text-white placeholder-gray-300 p-3 rounded-lg flex-1 outline-none"
-            placeholder="Item needed"
-            value={item}
-            onChange={(e) => setItem(e.target.value)}
-          />
+   setDonations(await res.json());
 
-          <input
-            type="number"
-            className="bg-white/10 border border-white/20 text-white placeholder-gray-300 p-3 rounded-lg w-32 outline-none"
-            placeholder="Qty"
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-          />
+  }
+  catch(err){
 
-          <button
-            onClick={addRequest}
-            className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
-          >
-            Request
-          </button>
+   console.log(err);
 
-        </div>
-      </div>
+  }
 
-      {/* REQUEST LIST CARD */}
-      <div className="bg-white/10 backdrop-blur-lg border border-white/20 p-6 rounded-2xl shadow-xl">
+ };
 
-        <h2 className="text-xl font-semibold mb-6 text-white">
-          Your Requests
-        </h2>
 
-        {requests.length === 0 && (
-          <p className="text-gray-300">
-            No requests yet.
-          </p>
-        )}
 
-        {requests.map((r, i) => (
-          <div key={i} className="border-b border-white/20 py-5">
+/*
+ load my requests
+*/
 
-            <div className="flex justify-between items-center">
+ const loadRequests = async()=>{
 
-              <div>
-                <p className="font-semibold text-white text-lg">
-                  {r.item}
-                </p>
-                <p className="text-sm text-gray-300">
-                  Qty: {r.qty}
-                </p>
-              </div>
+  try{
 
-              <button
-                onClick={() => updateStatus(i)}
-                className={`${statusColor(r.status)} text-white px-4 py-1 rounded-full text-sm font-semibold`}
-              >
-                {r.status}
-              </button>
+   const res = await fetch(
 
-            </div>
+    "http://localhost:5000/api/request/mine",
 
-            {/* FEEDBACK */}
-            {r.status === "Delivered" && (
-              <div className="mt-4">
+    {
 
-                <input
-                  placeholder="Give feedback..."
-                  className="bg-white/10 border border-white/20 text-white placeholder-gray-300 p-3 rounded w-full outline-none"
-                  onBlur={(e) => addFeedback(i, e.target.value)}
-                />
+     headers:{
+      Authorization: localStorage.getItem("token")
+     }
 
-                {r.feedback && (
-                  <p className="text-green-400 text-sm mt-2">
-                    Feedback: {r.feedback}
-                  </p>
-                )}
+    }
 
-              </div>
-            )}
+   );
 
-          </div>
-        ))}
+   setRequests(await res.json());
 
-      </div>
+  }
+  catch(err){
 
-    </Layout>
-  );
+   console.log(err);
+
+  }
+
+ };
+
+
+
+ useEffect(()=>{
+
+  loadDonations();
+  loadRequests();
+
+ },[]);
+
+
+
+/*
+ create request
+*/
+
+ const createRequest = async()=>{
+
+  if(!item || !qty){
+
+   alert("Enter item and quantity");
+   return;
+
+  }
+
+  try{
+
+   await fetch(
+
+    "http://localhost:5000/api/request/add",
+
+    {
+
+     method:"POST",
+
+     headers:{
+
+      "Content-Type":"application/json",
+
+      Authorization: localStorage.getItem("token")
+
+     },
+
+     body: JSON.stringify({
+
+      item,
+      quantity: qty
+
+     })
+
+    }
+
+   );
+
+
+   alert("Request submitted for approval");
+
+   setItem("");
+   setQty("");
+
+   loadRequests();
+
+  }
+  catch(err){
+
+   console.log(err);
+
+  }
+
+ };
+
+
+
+/*
+ status color
+*/
+
+ const statusColor = status =>{
+
+  if(status==="pending") return "bg-yellow-500 text-black";
+
+  if(status==="approved") return "bg-blue-500 text-white";
+
+  if(status==="fulfilled") return "bg-green-600 text-white";
+
+  return "bg-gray-500 text-white";
+
+ };
+
+
+
+return(
+
+<Layout>
+
+<h1 className="text-3xl font-bold mb-8 
+bg-gradient-to-r from-purple-400 to-pink-500 
+text-transparent bg-clip-text">
+
+ Recipient Dashboard
+
+</h1>
+
+
+
+{/* create request */}
+
+<div className="mb-10 p-6 rounded-xl 
+bg-gradient-to-r from-purple-500/20 to-pink-500/20 border border-purple-400">
+
+<h2 className="mb-4 text-xl text-purple-300">
+
+ Request Items
+
+</h2>
+
+
+<div className="flex gap-4 flex-wrap">
+
+<input
+
+placeholder="Item"
+
+value={item}
+
+onChange={e=>setItem(e.target.value)}
+
+className="p-2 rounded bg-slate-900 text-white border border-purple-400"
+
+/>
+
+
+<input
+
+type="number"
+
+placeholder="Qty"
+
+value={qty}
+
+onChange={e=>setQty(e.target.value)}
+
+className="p-2 rounded bg-slate-900 text-white border border-purple-400"
+
+/>
+
+
+<button
+
+onClick={createRequest}
+
+className="px-5 py-2 rounded 
+bg-gradient-to-r from-purple-500 to-pink-600 
+text-white font-semibold hover:scale-105 transition"
+
+>
+
+Submit Request
+
+</button>
+
+</div>
+
+</div>
+
+
+
+{/* my requests */}
+
+<div className="mb-10 p-6 rounded-xl 
+bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-400">
+
+<h2 className="mb-4 text-xl text-yellow-300">
+
+ My Requests
+
+</h2>
+
+
+{
+
+requests.length===0 &&
+
+<p className="text-gray-300">
+
+No requests yet
+
+</p>
+
+}
+
+
+{
+
+requests.map(r=>(
+
+<div
+
+key={r.id}
+
+className="flex justify-between items-center 
+border-b border-white/10 py-3"
+
+>
+
+<div>
+
+<p className="text-white">
+
+{r.item}
+
+</p>
+
+<p className="text-gray-300">
+
+Qty {r.quantity}
+
+</p>
+
+</div>
+
+
+<span
+
+className={`${statusColor(r.status)} px-3 py-1 rounded font-semibold`}
+
+>
+
+{r.status}
+
+</span>
+
+</div>
+
+))
+
+}
+
+</div>
+
+
+
+{/* available donations */}
+
+<div className="p-6 rounded-xl 
+bg-gradient-to-r from-cyan-500/20 to-blue-500/20 border border-cyan-400">
+
+<h2 className="mb-4 text-xl text-cyan-300">
+
+ Available Donations
+
+</h2>
+
+
+{
+
+donations.length===0 &&
+
+<p className="text-gray-300">
+
+No approved donations yet
+
+</p>
+
+}
+
+
+{
+
+donations.map(d=>(
+
+<div
+
+key={d.id}
+
+className="flex justify-between items-center 
+border-b border-white/10 py-3"
+
+>
+
+<div>
+
+<p className="text-white">
+
+{d.item}
+
+</p>
+
+<p className="text-gray-300">
+
+Qty {d.quantity}
+
+</p>
+
+</div>
+
+
+<span className="px-3 py-1 rounded bg-blue-600 text-white text-sm">
+
+{d.status}
+
+</span>
+
+</div>
+
+))
+
+}
+
+</div>
+
+
+
+</Layout>
+
+);
+
 }
 
 export default Recipient;
